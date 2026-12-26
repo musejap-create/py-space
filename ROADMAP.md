@@ -18,6 +18,6 @@
 
 ## Phase 2 (Enhancements)
 - [ ] Optional Android Biometric / PIN App Lock
-- [ ] Full AES-256-GCM `.pyspacebackup` export/import & automatic Cloudflare R2/KV sync
+- [x] Full AES-256-GCM `.pyspacebackup` export/import (Merge / Replace) & Cloudflare vault restore
 - [ ] Multi-process WebView pool for simultaneous distinct upstream proxies during Parallel Command Room runs
 - [ ] Play-safe permanent release keystore signing & in-app update checker via GitHub Releases

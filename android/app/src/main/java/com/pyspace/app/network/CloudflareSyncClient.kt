@@ -1,8 +1,10 @@
 package com.pyspace.app.network
 
+import com.pyspace.app.data.AppSettings
+import com.pyspace.app.data.BackupManager
+import com.pyspace.app.data.BackupPayload
 import com.pyspace.app.data.SelectorConfig
 import com.pyspace.app.data.WorkspaceProfile
-import com.pyspace.app.data.SampleDefaults
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -15,20 +17,13 @@ object CloudflareSyncClient {
         workerUrl: String,
         bearerToken: String,
         workspaces: List<WorkspaceProfile>,
-        selectors: SelectorConfig
+        settings: AppSettings,
+        passphrase: String = ""
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanUrl = workerUrl.trim().trimEnd('/')
             if (cleanUrl.isBlank()) throw IllegalArgumentException("Cloudflare Worker URL empty")
-            // Strip passwords/raw private keys before optional backup sync
-            val safeJson = JSONObject().apply {
-                put("updatedAt", System.currentTimeMillis())
-                put("workspaceCount", workspaces.size)
-                put("workspaces", SampleDefaults.listToJsonString(workspaces.map {
-                    it.copy(tunnelConfig = it.tunnelConfig.copy(password = "", rawConfig = ""))
-                }))
-                put("selectors", selectors.toJson())
-            }
+            val payload = BackupManager.exportBackup(workspaces, settings, passphrase)
             val conn = (URL("$cleanUrl/api/vault").openConnection() as HttpURLConnection).apply {
                 requestMethod = "PUT"
                 doOutput = true
@@ -40,11 +35,43 @@ object CloudflareSyncClient {
                 }
             }
             try {
-                conn.outputStream.use { it.write(safeJson.toString().toByteArray(Charsets.UTF_8)) }
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 if (conn.responseCode !in 200..299) {
-                    throw IllegalStateException("HTTP ${conn.responseCode}")
+                    val errText = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(120).orEmpty()
+                    throw IllegalStateException("HTTP ${conn.responseCode}${if (errText.isNotBlank()) ": $errText" else ""}")
                 }
-                "Backup synced (${workspaces.size} workspaces)"
+                val modeLabel = if (passphrase.trim().isNotEmpty()) "AES-256" else "metadata"
+                "Backup synced (${workspaces.size} workspaces, $modeLabel)"
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    suspend fun pullBackup(
+        workerUrl: String,
+        bearerToken: String,
+        passphrase: String = ""
+    ): Result<BackupPayload> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanUrl = workerUrl.trim().trimEnd('/')
+            if (cleanUrl.isBlank()) throw IllegalArgumentException("Cloudflare Worker URL empty")
+            val conn = (URL("$cleanUrl/api/vault").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                setRequestProperty("Accept", "application/json")
+                if (bearerToken.isNotBlank()) {
+                    setRequestProperty("Authorization", "Bearer $bearerToken")
+                }
+            }
+            try {
+                if (conn.responseCode !in 200..299) {
+                    val errText = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(120).orEmpty()
+                    throw IllegalStateException("HTTP ${conn.responseCode}${if (errText.isNotBlank()) ": $errText" else ""}")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                BackupManager.importBackup(body, passphrase).getOrThrow()
             } finally {
                 conn.disconnect()
             }

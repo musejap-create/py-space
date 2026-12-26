@@ -50,10 +50,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pyspace.app.data.BackupManager
+import com.pyspace.app.data.BackupPayload
+import com.pyspace.app.data.InvalidPassphraseException
+import com.pyspace.app.data.PassphraseRequiredException
 import com.pyspace.app.data.ProxyProtocol
+import com.pyspace.app.data.RestoreMode
 import com.pyspace.app.data.RoomRunRecord
 import com.pyspace.app.data.TunnelConnectionState
 import com.pyspace.app.data.WorkspaceProfile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.pyspace.app.i18n.AppStrings
 import com.pyspace.app.network.CloudflareSyncClient
 import com.pyspace.app.ui.screens.CommandRoomScreen
@@ -98,11 +105,95 @@ private fun PySpaceRoot(app: PySpaceApp) {
     var roomRuns by remember { mutableStateOf<List<RoomRunRecord>>(emptyList()) }
     var roomRunning by remember { mutableStateOf(false) }
 
+    var backupStatus by remember { mutableStateOf("") }
+    var backupStatusIsError by remember { mutableStateOf(false) }
+    var pendingExportPassphrase by remember { mutableStateOf("") }
+    var pendingImportPassphrase by remember { mutableStateOf("") }
+    var pendingRestoreMode by remember { mutableStateOf(RestoreMode.MERGE) }
+
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+
+    fun setBackupFeedback(msg: String, isError: Boolean = false) {
+        backupStatus = msg
+        backupStatusIsError = isError
+        toast(msg)
+    }
 
     fun saveWorkspaces(updated: List<WorkspaceProfile>) {
         workspaces = updated
         app.repository.saveWorkspaces(updated)
+    }
+
+    fun formatRestoreError(err: Throwable): String = when (err) {
+        is PassphraseRequiredException -> strings.backupPassphraseRequired
+        is InvalidPassphraseException -> strings.backupWrongPassphrase
+        else -> "Restore error: ${err.message}"
+    }
+
+    fun applyRestoredPayload(payload: BackupPayload, mode: RestoreMode, sourceLabel: String) {
+        val merged = BackupManager.applyWorkspaces(workspaces, payload.workspaces, mode)
+        saveWorkspaces(merged)
+        val updatedSettings = settings.copy(
+            language = payload.language ?: settings.language,
+            autoSwitchTunnelOnOpen = payload.autoSwitchTunnelOnOpen ?: settings.autoSwitchTunnelOnOpen,
+            cloudflareWorkerUrl = payload.cloudflareWorkerUrl ?: settings.cloudflareWorkerUrl,
+            cloudflareApiToken = payload.cloudflareApiToken ?: settings.cloudflareApiToken,
+            selectors = payload.selectors ?: settings.selectors
+        )
+        settings = updatedSettings
+        app.repository.saveSettings(updatedSettings)
+        val encTag = if (payload.wasEncrypted) "AES-256" else "metadata"
+        val modeTag = if (mode == RestoreMode.MERGE) "Merge" else "Replace"
+        setBackupFeedback("✓ $sourceLabel ($modeTag, ${payload.workspaces.size} → ${merged.size} akun, $encTag)")
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val pass = pendingExportPassphrase
+        val snapshotWorkspaces = workspaces
+        val snapshotSettings = settings
+        scope.launch {
+            runCatching {
+                val json = withContext(Dispatchers.Default) {
+                    BackupManager.exportBackup(snapshotWorkspaces, snapshotSettings, pass)
+                }
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("Cannot write file")
+                }
+            }.onSuccess {
+                val encTag = if (pass.trim().isNotEmpty()) "AES-256" else "metadata"
+                setBackupFeedback("✓ Export selesai (${snapshotWorkspaces.size} akun, $encTag)")
+            }.onFailure { err ->
+                setBackupFeedback("Export error: ${err.message}", isError = true)
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val pass = pendingImportPassphrase
+        val mode = pendingRestoreMode
+        scope.launch {
+            runCatching {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: throw IllegalStateException("Cannot read file")
+                }
+                withContext(Dispatchers.Default) {
+                    BackupManager.importBackup(raw, pass).getOrThrow()
+                }
+            }.onSuccess { payload ->
+                applyRestoredPayload(payload, mode, "Restore file selesai")
+            }.onFailure { err ->
+                setBackupFeedback(formatRestoreError(err), isError = true)
+            }
+        }
     }
 
     val notifLauncher = rememberLauncherForActivityResult(
@@ -337,16 +428,38 @@ private fun PySpaceRoot(app: PySpaceApp) {
                     BottomTab.SETTINGS -> SettingsScreen(
                         settings = settings,
                         strings = strings,
+                        backupStatus = backupStatus,
+                        backupStatusIsError = backupStatusIsError,
                         onUpdateSettings = { updated ->
                             settings = updated
                             app.repository.saveSettings(updated)
                             toast(strings.save)
                         },
-                        onPushCloudflare = { s ->
+                        onExportBackup = { pass ->
+                            pendingExportPassphrase = pass
+                            exportBackupLauncher.launch(BackupManager.suggestedFileName())
+                        },
+                        onImportBackup = { pass, mode ->
+                            pendingImportPassphrase = pass
+                            pendingRestoreMode = mode
+                            importBackupLauncher.launch(arrayOf("*/*"))
+                        },
+                        onPushCloudflare = { s, pass ->
                             scope.launch {
-                                CloudflareSyncClient.pushBackup(s.cloudflareWorkerUrl, s.cloudflareApiToken, workspaces, s.selectors)
-                                    .onSuccess { toast(it) }
-                                    .onFailure { toast("CF Sync Error: ${it.message}") }
+                                CloudflareSyncClient.pushBackup(s.cloudflareWorkerUrl, s.cloudflareApiToken, workspaces, s, pass)
+                                    .onSuccess { setBackupFeedback("✓ $it") }
+                                    .onFailure { setBackupFeedback("CF Sync Error: ${it.message}", isError = true) }
+                            }
+                        },
+                        onPullCloudflareBackup = { s, pass, mode ->
+                            scope.launch {
+                                CloudflareSyncClient.pullBackup(s.cloudflareWorkerUrl, s.cloudflareApiToken, pass)
+                                    .onSuccess { payload ->
+                                        applyRestoredPayload(payload, mode, "Restore Cloudflare selesai")
+                                    }
+                                    .onFailure { err ->
+                                        setBackupFeedback(formatRestoreError(err), isError = true)
+                                    }
                             }
                         },
                         onPullSelectors = { s ->

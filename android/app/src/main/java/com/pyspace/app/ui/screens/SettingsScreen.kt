@@ -15,8 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -33,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pyspace.app.data.AppSettings
+import com.pyspace.app.data.RestoreMode
 import com.pyspace.app.data.SelectorConfig
 import com.pyspace.app.i18n.Strings
 import com.pyspace.app.ui.theme.PyColors
@@ -45,12 +55,20 @@ import com.pyspace.app.ui.theme.goldCard
 fun SettingsScreen(
     settings: AppSettings,
     strings: Strings,
+    backupStatus: String = "",
+    backupStatusIsError: Boolean = false,
     onUpdateSettings: (AppSettings) -> Unit,
-    onPushCloudflare: (AppSettings) -> Unit,
+    onExportBackup: (passphrase: String) -> Unit,
+    onImportBackup: (passphrase: String, mode: RestoreMode) -> Unit,
+    onPushCloudflare: (AppSettings, passphrase: String) -> Unit,
+    onPullCloudflareBackup: (AppSettings, passphrase: String, mode: RestoreMode) -> Unit,
     onPullSelectors: (AppSettings) -> Unit
 ) {
     var cfUrl by remember(settings.cloudflareWorkerUrl) { mutableStateOf(settings.cloudflareWorkerUrl) }
     var cfToken by remember(settings.cloudflareApiToken) { mutableStateOf(settings.cloudflareApiToken) }
+    var backupPass by remember { mutableStateOf("") }
+    var showBackupPass by remember { mutableStateOf(false) }
+    var restoreMode by remember { mutableStateOf(RestoreMode.MERGE) }
     var inputSel by remember(settings.selectors.inputSelector) { mutableStateOf(settings.selectors.inputSelector) }
     var sendSel by remember(settings.selectors.sendButtonSelector) { mutableStateOf(settings.selectors.sendButtonSelector) }
     var respSel by remember(settings.selectors.responseSelector) { mutableStateOf(settings.selectors.responseSelector) }
@@ -76,6 +94,95 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(strings.settingsTitle, color = PyColors.GoldLight, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+
+        // Local Backup & Restore (.pyspacebackup)
+        Column(modifier = Modifier.fillMaxWidth().goldCard().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(strings.backupSectionTitle, color = PyColors.GoldLight, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(strings.backupSectionDesc, color = PyColors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            OutlinedTextField(
+                value = backupPass,
+                onValueChange = { backupPass = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(strings.backupPassphraseLabel, fontSize = 11.sp, color = PyColors.Muted) },
+                placeholder = { Text(strings.backupPassphraseHint, fontSize = 11.sp, color = PyColors.Muted.copy(alpha = 0.7f)) },
+                singleLine = true,
+                visualTransformation = if (showBackupPass) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showBackupPass = !showBackupPass }) {
+                        Icon(
+                            imageVector = if (showBackupPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = null,
+                            tint = PyColors.GoldLight
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PyColors.Gold,
+                    unfocusedBorderColor = PyColors.SubtleBorder,
+                    focusedContainerColor = PyColors.CardElevated,
+                    unfocusedContainerColor = PyColors.CardElevated,
+                    focusedTextColor = PyColors.Ivory,
+                    unfocusedTextColor = PyColors.Ivory
+                )
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(strings.backupRestoreModeLabel, color = PyColors.Muted, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        RestoreMode.MERGE to strings.backupModeMerge,
+                        RestoreMode.REPLACE to strings.backupModeReplace
+                    ).forEach { (mode, label) ->
+                        val sel = restoreMode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) PyColors.Gold else PyColors.CardElevated)
+                                .border(1.dp, if (sel) PyColors.GoldLight else PyColors.SubtleBorder, RoundedCornerShape(10.dp))
+                                .clickable { restoreMode = mode }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, color = if (sel) PyColors.Obsidian else PyColors.Ivory, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onExportBackup(backupPass) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = PyColors.Gold, contentColor = PyColors.Obsidian),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                    Text(strings.backupExportBtn, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = { onImportBackup(backupPass, restoreMode) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, PyColors.GoldBorder)
+                ) {
+                    Icon(Icons.Default.Download, contentDescription = null, tint = PyColors.GoldLight, modifier = Modifier.padding(end = 6.dp))
+                    Text(strings.backupImportBtn, color = PyColors.GoldLight, fontSize = 11.sp)
+                }
+            }
+            if (backupStatus.isNotBlank()) {
+                val color = if (backupStatusIsError) PyColors.Crimson else PyColors.Emerald
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(color.copy(alpha = 0.12f))
+                        .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text(backupStatus, color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
 
         // Language & Behavior
         Column(modifier = Modifier.fillMaxWidth().goldCard().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -121,7 +228,7 @@ fun SettingsScreen(
                     onClick = {
                         val s = current()
                         onUpdateSettings(s)
-                        onPushCloudflare(s)
+                        onPushCloudflare(s, backupPass)
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = PyColors.Gold, contentColor = PyColors.Obsidian),
@@ -141,6 +248,19 @@ fun SettingsScreen(
                 ) {
                     Text(strings.cfSyncPull, color = PyColors.GoldLight, fontSize = 11.sp)
                 }
+            }
+            OutlinedButton(
+                onClick = {
+                    val s = current()
+                    onUpdateSettings(s)
+                    onPullCloudflareBackup(s, backupPass, restoreMode)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, PyColors.GoldBorder)
+            ) {
+                Icon(Icons.Default.CloudDownload, contentDescription = null, tint = PyColors.GoldLight, modifier = Modifier.padding(end = 6.dp))
+                Text(strings.cfRestoreBackup, color = PyColors.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

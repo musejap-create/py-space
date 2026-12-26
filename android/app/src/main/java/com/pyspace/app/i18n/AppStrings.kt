@@ -70,7 +70,19 @@ data class Strings(
     val webviewWarningTitle: String,
     val webviewWarningDesc: String,
     val bestQuotaBtn: String,
-    val cookieIsolationOn: String
+    val cookieIsolationOn: String,
+    val backupSectionTitle: String,
+    val backupSectionDesc: String,
+    val backupPassphraseLabel: String,
+    val backupPassphraseHint: String,
+    val backupRestoreModeLabel: String,
+    val backupModeMerge: String,
+    val backupModeReplace: String,
+    val backupExportBtn: String,
+    val backupImportBtn: String,
+    val cfRestoreBackup: String,
+    val backupPassphraseRequired: String,
+    val backupWrongPassphrase: String
 )
 
 object AppStrings {
@@ -144,7 +156,19 @@ object AppStrings {
         webviewWarningTitle = "Perbarui Android System WebView",
         webviewWarningDesc = "Perangkat ini belum mendukung Multi-Profile API (butuh Chrome/WebView 119+). Isolasi penuh mungkin terbatas.",
         bestQuotaBtn = "Kuota Tertinggi",
-        cookieIsolationOn = "Isolasi ProfileStore Aktif"
+        cookieIsolationOn = "Isolasi ProfileStore Aktif",
+        backupSectionTitle = "Backup & Restore Lokal (.pyspacebackup)",
+        backupSectionDesc = "Simpan atau pulihkan semua akun, URL, kuota, dan pengaturan dalam 1 file. Isi passphrase untuk enkripsi AES-256-GCM (termasuk password proxy & config WireGuard). Jika dikosongkan, password/key sensitif otomatis dihapus.",
+        backupPassphraseLabel = "Passphrase Enkripsi (opsional / disarankan)",
+        backupPassphraseHint = "Digunakan untuk Export & Restore (termasuk Cloudflare)",
+        backupRestoreModeLabel = "Mode Restore",
+        backupModeMerge = "Gabung (Merge)",
+        backupModeReplace = "Ganti Semua",
+        backupExportBtn = "Export File",
+        backupImportBtn = "Import / Restore",
+        cfRestoreBackup = "Restore dari Cloudflare",
+        backupPassphraseRequired = "File terenkripsi — masukkan passphrase terlebih dahulu",
+        backupWrongPassphrase = "Passphrase salah atau file backup rusak"
     )
 
     val EN = Strings(
@@ -217,7 +241,19 @@ object AppStrings {
         webviewWarningTitle = "Update Android System WebView",
         webviewWarningDesc = "This device does not advertise Multi-Profile API (requires Chromium/WebView 119+). Full cookie isolation may be limited.",
         bestQuotaBtn = "Best Quota",
-        cookieIsolationOn = "ProfileStore Isolation Active"
+        cookieIsolationOn = "ProfileStore Isolation Active",
+        backupSectionTitle = "Local Backup & Restore (.pyspacebackup)",
+        backupSectionDesc = "Save or restore all accounts, URLs, quotas, and settings in one file. Set a passphrase for AES-256-GCM encryption (includes proxy passwords & WireGuard configs). If left blank, sensitive secrets are stripped.",
+        backupPassphraseLabel = "Encryption Passphrase (optional / recommended)",
+        backupPassphraseHint = "Used for Export & Restore (including Cloudflare)",
+        backupRestoreModeLabel = "Restore Mode",
+        backupModeMerge = "Merge",
+        backupModeReplace = "Replace All",
+        backupExportBtn = "Export File",
+        backupImportBtn = "Import / Restore",
+        cfRestoreBackup = "Restore from Cloudflare",
+        backupPassphraseRequired = "Encrypted backup — enter your passphrase first",
+        backupWrongPassphrase = "Wrong passphrase or corrupted backup file"
     )
 
     fun of(lang: String): Strings = if (lang == "en") EN else ID
