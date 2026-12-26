@@ -302,7 +302,21 @@ private fun PySpaceRoot(app: PySpaceApp) {
                         }
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text("PY SPACE", color = PyColors.Ivory, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 1.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("PY SPACE", color = PyColors.Ivory, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 1.sp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    color = PyColors.GoldLight,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(PyColors.GoldSoftBg)
+                                        .border(0.5.dp, PyColors.GoldBorder, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
                             Text(strings.appSubtitle, color = PyColors.Muted, fontSize = 10.sp)
                         }
                     }

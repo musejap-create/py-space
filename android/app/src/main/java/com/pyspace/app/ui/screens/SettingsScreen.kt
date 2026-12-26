@@ -281,6 +281,13 @@ fun SettingsScreen(
             }
         }
 
+        Text(
+            text = "PY SPACE v${com.pyspace.app.BuildConfig.VERSION_NAME} (build ${com.pyspace.app.BuildConfig.VERSION_CODE})",
+            color = PyColors.Muted,
+            fontSize = 11.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
+        )
+
         Spacer(Modifier.height(24.dp))
     }
 }
