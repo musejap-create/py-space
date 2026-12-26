@@ -1,6 +1,7 @@
 package com.pyspace.app.ui.screens
 
 import android.webkit.WebView
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,16 +26,20 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +59,7 @@ import com.pyspace.app.i18n.Strings
 import com.pyspace.app.network.TunnelRuntimeStatus
 import com.pyspace.app.ui.theme.PyColors
 import com.pyspace.app.webview.IsolatedWebViewManager
+import com.pyspace.app.webview.WebLoadError
 
 /**
  * Isolated WebView Workspace Screen with STRICT Fail-Closed Kill-Switch.
@@ -80,7 +86,21 @@ fun WorkspaceSessionScreen(
     val isThisConnecting = isThisActive && tunnelStatus.state == TunnelConnectionState.CONNECTING
     val isUnlocked = !profile.isTunnelRequired || isThisConnected
 
+    val normalizedUrl = remember(profile.url) { webViewManager.normalizeUrl(profile.url) }
     var webViewRef by remember(profile.id) { mutableStateOf<WebView?>(null) }
+    var loadProgress by remember(profile.id) { mutableIntStateOf(0) }
+    var currentUrl by remember(profile.id, normalizedUrl) { mutableStateOf(normalizedUrl) }
+    var loadError by remember(profile.id) { mutableStateOf<WebLoadError?>(null) }
+    var renderNonce by remember(profile.id) { mutableIntStateOf(0) }
+
+    BackHandler {
+        val wv = webViewRef
+        if (wv != null && wv.canGoBack()) {
+            wv.goBack()
+        } else {
+            onBack()
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(PyColors.Obsidian)) {
         // Slim Top Session Bar
@@ -110,7 +130,7 @@ fun WorkspaceSessionScreen(
                     } else if (profile.isTunnelRequired) {
                         strings.lockedNeedTunnel
                     } else {
-                        "${strings.directMode} • ${profile.url}"
+                        "${strings.directMode} • $currentUrl"
                     },
                     color = if (isUnlocked) PyColors.GoldLight else PyColors.Crimson,
                     fontSize = 10.sp,
@@ -119,13 +139,30 @@ fun WorkspaceSessionScreen(
                 )
             }
             if (isUnlocked) {
-                IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = {
+                    loadError = null
+                    val wv = webViewRef
+                    if (wv != null) {
+                        wv.reload()
+                    } else {
+                        renderNonce++
+                    }
+                }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = PyColors.Gold)
                 }
             }
             IconButton(onClick = { onEditTunnel(profile) }, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.Settings, contentDescription = strings.configureTunnel, tint = PyColors.Gold)
             }
+        }
+
+        if (isUnlocked && loadProgress in 1..99) {
+            LinearProgressIndicator(
+                progress = { loadProgress / 100f },
+                modifier = Modifier.fillMaxWidth().height(2.5.dp),
+                color = PyColors.GoldLight,
+                trackColor = PyColors.CardElevated
+            )
         }
 
         // Main Area: Kill-Switch Lock Screen OR Isolated WebView
@@ -205,28 +242,121 @@ fun WorkspaceSessionScreen(
                 }
             } else {
                 // Only mounted once Kill-Switch verifies tunnel is CONNECTED (or profile is explicitly Direct)
-                DisposableEffect(profile.id, isUnlocked) {
-                    onDispose {
-                        webViewRef?.stopLoading()
-                        webViewRef?.destroy()
-                        webViewRef = null
+                key(profile.id, renderNonce) {
+                    DisposableEffect(profile.id, renderNonce) {
+                        onDispose {
+                            webViewRef?.stopLoading()
+                            webViewRef?.destroy()
+                            webViewRef = null
+                        }
                     }
+
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            WebView(ctx).apply {
+                                webViewManager.configureWebView(this, profile)
+                                webViewManager.attachSafeClient(
+                                    webView = this,
+                                    onPageStarted = { url ->
+                                        if (url.isNotBlank()) currentUrl = url
+                                        loadError = null
+                                    },
+                                    onPageFinished = { url ->
+                                        if (url.isNotBlank()) currentUrl = url
+                                        loadProgress = 100
+                                    },
+                                    onProgressChanged = { p ->
+                                        loadProgress = p
+                                    },
+                                    onError = { err ->
+                                        loadError = err
+                                    },
+                                    onRenderProcessGone = {
+                                        renderNonce++
+                                    }
+                                )
+                                loadUrl(normalizedUrl)
+                                webViewRef = this
+                            }
+                        },
+                        update = { wv ->
+                            webViewRef = wv
+                        }
+                    )
                 }
 
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            webViewManager.configureWebView(this, profile)
-                            webViewManager.attachSafeClient(this)
-                            loadUrl(profile.url)
-                            webViewRef = this
+                val err = loadError
+                if (err != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(PyColors.Obsidian.copy(alpha = 0.96f))
+                            .padding(28.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(PyColors.CrimsonBg)
+                                .border(1.5.dp, PyColors.Crimson, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = PyColors.Crimson, modifier = Modifier.size(30.dp))
                         }
-                    },
-                    update = { wv ->
-                        webViewRef = wv
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = err.title,
+                            color = PyColors.GoldLight,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = err.detail,
+                            color = PyColors.Ivory,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        if (err.url.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = err.url,
+                                color = PyColors.Muted,
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Button(
+                            onClick = {
+                                loadError = null
+                                renderNonce++
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = PyColors.Gold, contentColor = PyColors.Obsidian),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(0.75f)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Retry", fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onEditTunnel(profile) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, PyColors.GoldBorder),
+                            modifier = Modifier.fillMaxWidth(0.75f)
+                        ) {
+                            Text(strings.configureTunnel, color = PyColors.GoldLight)
+                        }
                     }
-                )
+                }
             }
         }
 

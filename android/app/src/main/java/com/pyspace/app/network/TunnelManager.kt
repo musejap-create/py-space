@@ -18,9 +18,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.util.concurrent.Executor
+import kotlin.coroutines.resume
 
 data class TunnelRuntimeStatus(
     val activeProfileId: String? = null,
@@ -192,8 +195,15 @@ class TunnelManager(private val appContext: Context) {
             cfg.bypassList.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach {
                 builder.addBypassRule(it)
             }
+            val proxyCfg = builder.build()
             withContext(Dispatchers.Main) {
-                ProxyController.getInstance().setProxyOverride(builder.build(), directExecutor) {}
+                withTimeoutOrNull(3_000L) {
+                    suspendCancellableCoroutine<Unit> { cont ->
+                        ProxyController.getInstance().setProxyOverride(proxyCfg, directExecutor) {
+                            if (cont.isActive) cont.resume(Unit)
+                        }
+                    }
+                }
             }
         }
 
@@ -231,7 +241,15 @@ class TunnelManager(private val appContext: Context) {
         proxyRelay.stop()
         withContext(Dispatchers.Main) {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-                runCatching { ProxyController.getInstance().clearProxyOverride(directExecutor) {} }
+                runCatching {
+                    withTimeoutOrNull(2_000L) {
+                        suspendCancellableCoroutine<Unit> { cont ->
+                            ProxyController.getInstance().clearProxyOverride(directExecutor) {
+                                if (cont.isActive) cont.resume(Unit)
+                            }
+                        }
+                    }
+                }
             }
         }
         withContext(Dispatchers.IO) {

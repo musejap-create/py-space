@@ -13,6 +13,7 @@ import java.net.Socket
 import java.util.Base64
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Lightweight local HTTP loopback proxy relay (127.0.0.1:<ephemeralPort>)
@@ -71,9 +72,18 @@ class LocalProxyRelay {
             val method = parts[0]
             val target = parts[1]
 
-            upstream = Socket().apply {
+            val plainSocket = Socket().apply {
                 connect(InetSocketAddress(config.host, config.port), 10_000)
                 soTimeout = 30_000
+            }
+            upstream = if (config.protocol == ProxyProtocol.HTTPS) {
+                val sslFactory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                (sslFactory.createSocket(plainSocket, config.host, config.port, true) as javax.net.ssl.SSLSocket).apply {
+                    soTimeout = 30_000
+                    startHandshake()
+                }
+            } else {
+                plainSocket
             }
             val upIn = upstream.getInputStream()
             val upOut = upstream.getOutputStream()

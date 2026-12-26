@@ -2,7 +2,18 @@ package com.pyspace.app.webview
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.http.SslError
+import android.os.Message
+import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -18,42 +29,80 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.coroutines.resume
 
+data class WebLoadError(
+    val title: String,
+    val detail: String,
+    val url: String
+)
+
 class IsolatedWebViewManager(private val appContext: Context) {
 
     val isMultiProfileSupported: Boolean
-        get() = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+        get() = runCatching {
+            WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+        }.getOrDefault(false)
 
     private val profileStore: ProfileStore?
-        get() = if (isMultiProfileSupported) ProfileStore.getInstance() else null
+        get() = if (isMultiProfileSupported) {
+            runCatching { ProfileStore.getInstance() }.getOrNull()
+        } else null
 
     private fun getOrCreateProfile(profile: WorkspaceProfile): Profile? {
-        return profileStore?.getOrCreateProfile(profile.profileKey)
+        return runCatching { profileStore?.getOrCreateProfile(profile.profileKey) }.getOrNull()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun configureWebView(webView: WebView, profile: WorkspaceProfile) {
+        webView.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        webView.setBackgroundColor(Color.parseColor("#09090C"))
+
         if (isMultiProfileSupported) {
             runCatching {
                 WebViewCompat.setProfile(webView, profile.profileKey)
             }
         }
         val cookieManager = getCookieManagerFor(profile)
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        runCatching {
+            cookieManager.setAcceptCookie(true)
+            cookieManager.setAcceptThirdPartyCookies(webView, true)
+        }
 
         webView.settings.apply {
             javaScriptEnabled = true
+            javaScriptCanOpenWindowsAutomatically = true
             domStorageEnabled = true
+            @Suppress("DEPRECATION")
             databaseEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
             allowFileAccess = false
             allowContentAccess = true
             useWideViewPort = true
             loadWithOverviewMode = true
+            loadsImagesAutomatically = true
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            setSupportZoom(true)
+            builtInZoomControls = true
+            displayZoomControls = false
             setSupportMultipleWindows(false)
             if (profile.desktopMode) {
                 userAgentString = DESKTOP_UA
             }
+        }
+    }
+
+    fun normalizeUrl(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return "https://muse.ai"
+        return if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            trimmed
+        } else {
+            "https://$trimmed"
         }
     }
 
@@ -63,7 +112,7 @@ class IsolatedWebViewManager(private val appContext: Context) {
 
     fun readCookiesFor(profile: WorkspaceProfile): String {
         val cm = getCookieManagerFor(profile)
-        return cm.getCookie(profile.url).orEmpty()
+        return cm.getCookie(normalizeUrl(profile.url)).orEmpty()
     }
 
     fun clearSessionFor(profile: WorkspaceProfile, onComplete: () -> Unit = {}) {
@@ -157,15 +206,93 @@ class IsolatedWebViewManager(private val appContext: Context) {
     fun attachSafeClient(
         webView: WebView,
         onPageStarted: (String) -> Unit = {},
-        onPageFinished: (String) -> Unit = {}
+        onPageFinished: (String) -> Unit = {},
+        onProgressChanged: (Int) -> Unit = {},
+        onError: (WebLoadError) -> Unit = {},
+        onRenderProcessGone: () -> Unit = {}
     ) {
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                onProgressChanged(newProgress.coerceIn(0, 100))
+            }
+
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message?
+            ): Boolean {
+                val targetUrl = view?.hitTestResult?.extra
+                if (!targetUrl.isNullOrBlank() && (targetUrl.startsWith("http://") || targetUrl.startsWith("https://"))) {
+                    view.loadUrl(targetUrl)
+                    return true
+                }
+                return false
+            }
+        }
+
         webView.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString().orEmpty()
+                return !(url.startsWith("http://") || url.startsWith("https://") || url == "about:blank")
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 onPageStarted(url.orEmpty())
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 onPageFinished(url.orEmpty())
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    val url = request.url?.toString().orEmpty()
+                    val code = error?.errorCode ?: -1
+                    val desc = error?.description?.toString().orEmpty().ifBlank { "Connection failed" }
+                    onError(WebLoadError(title = "Page Load Failed ($code)", detail = desc, url = url))
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    val status = errorResponse?.statusCode ?: 0
+                    if (status >= 400) {
+                        val url = request.url?.toString().orEmpty()
+                        val reason = errorResponse?.reasonPhrase.orEmpty().ifBlank { "HTTP error" }
+                        onError(WebLoadError(title = "HTTP $status", detail = reason, url = url))
+                    }
+                }
+            }
+
+            override fun onReceivedSslError(
+                view: WebView?,
+                handler: SslErrorHandler?,
+                error: SslError?
+            ) {
+                // Fail-closed: never silently ignore broken TLS certificates
+                handler?.cancel()
+                val url = error?.url.orEmpty()
+                onError(
+                    WebLoadError(
+                        title = "SSL Certificate Error",
+                        detail = "TLS error (${error?.primaryError ?: -1}). Connection blocked for safety.",
+                        url = url
+                    )
+                )
+            }
+
+            override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
+                onRenderProcessGone()
+                return true
             }
         }
     }
