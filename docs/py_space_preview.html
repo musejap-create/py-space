@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PY SPACE — Preview Interaktif (Gold & Black)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background: radial-gradient(circle at 18% 10%, rgba(212, 175, 55, 0.12), transparent 36%),
+                  radial-gradient(circle at 82% 85%, rgba(242, 208, 107, 0.08), transparent 35%),
+                  #09090C;
+      color: #F5F1E6;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .gold-border { border-color: rgba(212, 175, 55, 0.32); }
+    .gold-border-strong { border-color: rgba(242, 208, 107, 0.65); }
+    .gold-grad { background: linear-gradient(135deg, #F2D06B 0%, #D4AF37 55%, #A67C1E 100%); }
+    .gold-text { color: #F2D06B; }
+    .obsidian-card { background: #121217; border: 1px solid rgba(255,255,255,0.08); }
+    .obsidian-inner { background: #0C0C10; border: 1px solid rgba(255,255,255,0.07); }
+    .muted { color: #9E998D; }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(212,175,55,0.4); }
+      50% { box-shadow: 0 0 12px 2px rgba(212,175,55,0.28); }
+    }
+    .working-glow { animation: pulseGold 1.4s infinite; border-color: rgba(242,208,107,0.75) !important; }
+  </style>
+</head>
+<body class="antialiased p-4 sm:p-6 min-h-screen">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <!-- Top Brand Header -->
+    <header class="obsidian-card gold-border rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl gold-grad flex items-center justify-center text-[#09090C] font-extrabold text-base tracking-tight shrink-0 shadow-lg">
+          PY
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold tracking-wide text-[#F7F3E8]">PY SPACE</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border gold-border gold-text font-medium" id="badgeEdition">Obsidian Gold</span>
+          </div>
+          <p class="text-xs sm:text-sm muted mt-0.5" data-i18n="subtitle"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="inline-flex rounded-xl obsidian-inner p-1 border gold-border">
+          <button id="langID" onclick="setLang('id')" class="px-2.5 py-1 text-xs rounded-lg font-semibold cursor-pointer gold-grad text-[#09090C]">ID</button>
+          <button id="langEN" onclick="setLang('en')" class="px-2.5 py-1 text-xs rounded-lg font-semibold cursor-pointer muted hover:text-[#F5F1E6]">EN</button>
+        </div>
+        <span class="text-xs px-3 py-1.5 rounded-xl obsidian-inner border border-emerald-500/30 text-emerald-400 font-medium" data-i18n="isolationReady"></span>
+      </div>
+    </header>
+
+    <!-- 3-Screen Interactive Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Screen 1: Unlimited Workspaces -->
+      <section class="obsidian-card rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-[#15151C]">
+          <div>
+            <div class="text-xs muted" data-i18n="screen1Tag"></div>
+            <h2 class="text-sm font-semibold gold-text" data-i18n="workspacesTitle"></h2>
+          </div>
+          <span id="countPill" class="text-xs px-2.5 py-1 rounded-full obsidian-inner gold-border gold-text font-medium"></span>
+        </div>
+
+        <div class="p-3 border-b border-white/5">
+          <input id="searchBox" oninput="renderWorkspaces()" type="text" class="w-full px-3 py-2 text-xs rounded-xl obsidian-inner text-[#F5F1E6] placeholder-[#7B766B] focus:outline-none focus:border-[#D4AF37]" />
+        </div>
+
+        <div id="workspaceList" class="p-3 space-y-2.5 flex-1"></div>
+
+        <!-- Quick Add Form -->
+        <div class="p-3 border-t border-white/10 bg-[#0F0F14] space-y-2">
+          <div class="text-xs font-medium muted" data-i18n="addQuickTitle"></div>
+          <div class="flex gap-2">
+            <input id="addName" type="text" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg obsidian-inner text-[#F5F1E6] placeholder-[#7B766B] focus:outline-none" />
+            <input id="addUrl" type="text" value="https://muse.ai" class="w-28 px-2 py-1.5 text-xs rounded-lg obsidian-inner text-[#F5F1E6] focus:outline-none" />
+            <button onclick="addWorkspace()" class="px-3 py-1.5 text-xs rounded-lg gold-grad text-[#09090C] font-bold cursor-pointer hover:opacity-90 shrink-0" data-i18n="addBtn"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen 2: PY Command Room (Multi-Agent Collaboration) -->
+      <section class="obsidian-card gold-border rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-4 py-3 border-b gold-border flex items-center justify-between bg-[#15151C]">
+          <div>
+            <div class="text-xs muted" data-i18n="screen2Tag"></div>
+            <h2 class="text-sm font-semibold text-[#F7F3E8]" id="roomTitle">PY Command Room</h2>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium" id="connectedBadge"></span>
+        </div>
+
+        <!-- Mode Selector -->
+        <div class="px-3 pt-3 flex gap-1.5">
+          <button onclick="setRoomMode('commander')" id="modeCommander" class="flex-1 py-1.5 text-xs rounded-lg font-semibold cursor-pointer gold-grad text-[#09090C]">Commander</button>
+          <button onclick="setRoomMode('parallel')" id="modeParallel" class="flex-1 py-1.5 text-xs rounded-lg font-medium cursor-pointer obsidian-inner muted hover:text-[#F5F1E6]">Parallel</button>
+          <button onclick="setRoomMode('relay')" id="modeRelay" class="flex-1 py-1.5 text-xs rounded-lg font-medium cursor-pointer obsidian-inner muted hover:text-[#F5F1E6]">A2A Relay</button>
+        </div>
+
+        <!-- Participants selector -->
+        <div class="px-3 pt-2.5 flex items-center gap-1.5 flex-wrap" id="participantChips"></div>
+
+        <!-- Orchestration Timeline & Chat -->
+        <div id="roomFeed" class="p-3 space-y-2.5 flex-1"></div>
+
+        <!-- Task Input -->
+        <div class="p-3 border-t border-white/10 bg-[#0F0F14] space-y-2">
+          <div class="flex gap-2">
+            <input id="taskInput" type="text" class="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl obsidian-inner text-[#F5F1E6] placeholder-[#7B766B] focus:outline-none focus:border-[#D4AF37]" />
+            <button id="dispatchBtn" onclick="runTaskOrchestration()" class="px-3.5 py-2 text-xs rounded-xl gold-grad text-[#09090C] font-bold cursor-pointer hover:opacity-90 shrink-0" data-i18n="dispatchBtn"></button>
+          </div>
+          <div class="text-xs muted flex items-center justify-between">
+            <span data-i18n="roomHint"></span>
+            <span id="roomStateLabel" class="gold-text font-medium">Idle</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen 3: Config (Quota Bar + Proxy + Cookies + Sync) -->
+      <section class="obsidian-card rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-[#15151C]">
+          <div>
+            <div class="text-xs muted" data-i18n="screen3Tag"></div>
+            <h2 class="text-sm font-semibold gold-text" data-i18n="configTitle"></h2>
+          </div>
+          <span id="cfgBadge" class="text-xs px-2 py-0.5 rounded-full obsidian-inner border gold-border text-[#F5F1E6] font-medium"></span>
+        </div>
+
+        <div class="p-3.5 space-y-3.5 flex-1 text-xs">
+          <!-- Flexible URL -->
+          <div>
+            <label class="block muted mb-1" data-i18n="urlLabel"></label>
+            <input id="cfgUrl" onchange="updateField('url', this.value)" type="text" class="w-full px-3 py-2 rounded-xl obsidian-inner text-[#F5F1E6] focus:outline-none focus:border-[#D4AF37]" />
+          </div>
+
+          <!-- Quota Bar Tracker -->
+          <div class="obsidian-inner rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-medium text-[#F5F1E6]" data-i18n="quotaLabel"></span>
+              <span id="cfgQuotaText" class="gold-text font-semibold tabular-nums">78%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+              <div id="cfgQuotaBar" class="h-full gold-grad transition-all duration-300" style="width:78%"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="cfgQuotaSlider" type="range" min="0" max="100" value="78" oninput="updateQuota(this.value)" class="flex-1 accent-[#D4AF37]" />
+              <span id="cfgQuotaNote" class="muted tabular-nums"></span>
+            </div>
+          </div>
+
+          <!-- Proxy / Tunnel Config (Attach File + ON/OFF + Detect IP) -->
+          <div class="obsidian-inner rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-[#F5F1E6]" data-i18n="proxyTitle"></span>
+              <button id="tunnelToggleBtn" onclick="toggleTunnel()" class="px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition border border-white/15 bg-[#1C1C24] muted">
+                OFF
+              </button>
+            </div>
+
+            <!-- Live Tunnel Status + Connected To + Detect IP -->
+            <div id="tunnelStatusCard" class="rounded-lg p-2.5 bg-[#15151C] border border-white/10 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs muted" data-i18n="connectedToLabel"></div>
+                  <div id="tunnelEndpointText" class="text-xs font-semibold text-[#F5F1E6] truncate">Direct (Tidak terhubung)</div>
+                </div>
+                <span id="proxyStatus" class="text-xs px-2 py-0.5 rounded-md bg-white/5 muted shrink-0 font-medium">Direct</span>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/5">
+                <div class="min-w-0">
+                  <span class="muted">IP: </span>
+                  <span id="detectedIpText" class="font-mono text-[#F2D06B] font-semibold">103.112.xx.xx • ID</span>
+                </div>
+                <button onclick="detectIp()" class="px-2 py-0.5 rounded-md border gold-border gold-text text-xs font-medium cursor-pointer hover:bg-[#D4AF37]/10 shrink-0" data-i18n="detectIpBtn"></button>
+              </div>
+            </div>
+
+            <!-- Mode Tabs -->
+            <div class="flex items-center gap-1.5">
+              <button id="pxTabConfig" onclick="setProxyTab('config')" class="flex-1 py-1 text-xs rounded-md font-semibold cursor-pointer gold-grad text-[#09090C]">Import / Paste</button>
+              <button id="pxTabManual" onclick="setProxyTab('manual')" class="flex-1 py-1 text-xs rounded-md font-medium cursor-pointer bg-[#15151C] muted">Manual</button>
+            </div>
+
+            <!-- Attach File / Paste Config Mode -->
+            <div id="proxyConfigPane" class="space-y-2">
+              <label class="flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg border border-dashed gold-border bg-[#15151C] gold-text font-medium cursor-pointer hover:bg-[#D4AF37]/10">
+                <span>📎</span>
+                <span id="attachedFileName" data-i18n="attachFileBtn"></span>
+                <input id="proxyFileInput" type="file" accept=".conf,.json,.txt,.ini" class="hidden" onchange="handleConfigFile(this)" />
+              </label>
+              <textarea id="cfgProxyRaw" rows="2" placeholder="WireGuard .conf / socks5://user:pass@host:port / JSON" class="w-full px-2.5 py-1.5 rounded-lg bg-[#15151C] border border-white/10 text-[#F5F1E6] font-mono text-xs placeholder-[#7B766B] focus:outline-none focus:border-[#D4AF37] resize-none"></textarea>
+              <div class="flex gap-1.5">
+                <button onclick="parseProxyConfig()" class="flex-1 py-1.5 rounded-lg gold-grad text-[#09090C] font-bold cursor-pointer hover:opacity-90" data-i18n="parseConfigBtn"></button>
+                <button onclick="fillSampleConfig()" class="px-2.5 py-1.5 rounded-lg bg-[#15151C] border border-white/10 muted hover:text-[#F5F1E6] cursor-pointer" data-i18n="sampleBtn"></button>
+              </div>
+              <div id="parseFeedback" class="text-xs muted hidden"></div>
+            </div>
+
+            <!-- Manual Fields Mode -->
+            <div id="proxyManualPane" class="space-y-2 hidden">
+              <div class="grid grid-cols-3 gap-1.5">
+                <select id="cfgProxyType" onchange="updateProxy()" class="px-2 py-1.5 rounded-lg bg-[#15151C] border border-white/10 text-[#F5F1E6] focus:outline-none">
+                  <option value="Direct">Direct</option>
+                  <option value="HTTP">HTTP</option>
+                  <option value="HTTPS">HTTPS</option>
+                  <option value="SOCKS5">SOCKS5</option>
+                  <option value="WireGuard">WireGuard</option>
+                </select>
+                <input id="cfgProxyHost" oninput="updateProxy()" type="text" placeholder="host:port" class="col-span-2 px-2.5 py-1.5 rounded-lg bg-[#15151C] border border-white/10 text-[#F5F1E6] placeholder-[#7B766B] focus:outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <input id="cfgProxyUser" oninput="updateProxy()" type="text" placeholder="username (opsional)" class="px-2.5 py-1.5 rounded-lg bg-[#15151C] border border-white/10 text-[#F5F1E6] placeholder-[#7B766B] focus:outline-none" />
+                <input id="cfgProxyPass" type="password" placeholder="password" class="px-2.5 py-1.5 rounded-lg bg-[#15151C] border border-white/10 text-[#F5F1E6] placeholder-[#7B766B] focus:outline-none" />
+              </div>
+            </div>
+
+            <button onclick="testProxy()" class="w-full py-1.5 rounded-lg border gold-border gold-text font-medium cursor-pointer hover:bg-[#D4AF37]/10" data-i18n="testProxyBtn"></button>
+          </div>
+
+          <!-- Cookie & Cloudflare Sync -->
+          <div class="space-y-1.5 pt-1">
+            <button onclick="toast(t('cookieExported'))" class="w-full py-2 rounded-xl obsidian-inner border gold-border text-[#F5F1E6] font-medium cursor-pointer hover:border-[#F2D06B]" data-i18n="exportCookieBtn"></button>
+            <button onclick="toast(t('cfSyncOk'))" class="w-full py-2 rounded-xl obsidian-inner border border-white/10 text-[#F5F1E6] font-medium cursor-pointer hover:border-[#D4AF37]" data-i18n="cfSyncBtn"></button>
+            <button onclick="resetProfileSession()" class="w-full py-2 rounded-xl border border-rose-500/40 text-rose-400 font-medium cursor-pointer hover:bg-rose-500/10" data-i18n="resetSessionBtn"></button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Toast -->
+    <div id="toastBar" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full gold-grad text-[#09090C] text-xs font-bold shadow-2xl z-50"></div>
+  </div>
+
+  <script>
+    const i18n = {
+      id: {
+        subtitle: 'Multi-akun tak terbatas, isolasi cookie terpisah, proxy per profil & ruang kolaborasi agen Muse.',
+        isolationReady: 'Isolasi ProfileStore Aktif',
+        screen1Tag: 'Layar 1 • Unlimited',
+        workspacesTitle: 'Daftar Workspace',
+        searchPh: 'Cari akun, URL, atau proxy...',
+        addQuickTitle: 'Tambah Profil Baru (Bebas URL)',
+        addNamePh: 'Nama akun...',
+        addBtn: '+ Tambah',
+        screen2Tag: 'Layar 2 • Multi-Agent Hub',
+        connectedFmt: (n) => `${n} Terhubung`,
+        countFmt: (n) => `${n} Akun`,
+        taskPh: 'Tulis tugas untuk tim Muse...',
+        dispatchBtn: 'Kirim Tugas',
+        roomHint: 'Commander membagi → Agen kerja → Hasil kembali ke kamu',
+        screen3Tag: 'Layar 3 • Per Profil',
+        configTitle: 'Kuota, Proxy & Cookie',
+        urlLabel: 'URL Target Fleksibel',
+        quotaLabel: 'Sisa Kuota Akun',
+        proxyTitle: 'Tunnel & Proxy',
+        connectedToLabel: 'Tunnel Terhubung ke',
+        detectIpBtn: 'Detek IP',
+        attachFileBtn: 'Import File (.conf / .json / .txt)',
+        parseConfigBtn: 'Parse & Terapkan Config',
+        sampleBtn: 'Contoh',
+        testProxyBtn: 'Uji Latensi Tunnel',
+        exportCookieBtn: 'Export / Import Cookie (JSON / Netscape)',
+        cfSyncBtn: 'Sync Vault via Cloudflare Worker',
+        resetSessionBtn: 'Reset Sesi & Cookie Profil Ini',
+        saved: 'Tersimpan',
+        needsLogin: 'Perlu Login',
+        quotaLeft: 'tersisa',
+        switched: (n) => `Pindah ke ${n} (cookie terisolasi)`,
+        added: (n) => `Workspace "${n}" dibuat!`,
+        cookieExported: 'Simulasi: Cookie profil ini siap di-export (terisolasi dari akun lain).',
+        cfSyncOk: 'Simulasi: Konfigurasi tersinkronisasi terenkripsi ke Cloudflare Worker.',
+        sessionReset: (n) => `Cookie & sesi ${n} direset. Akun lain tetap aman.`,
+        proxyTested: (type, ms) => `Proxy ${type} merespons dalam ${ms} ms`,
+        taskEmpty: 'Masukkan instruksi tugas terlebih dahulu',
+        briefLabel: 'Tugas Kamu',
+        queued: 'Antrean',
+        working: 'Mengerjakan...',
+        done: 'Selesai ✓',
+        finalTitle: 'Hasil Akhir Siap Diterima',
+        finalBody: (mode, names) => `Mode ${mode.toUpperCase()} selesai! ${names.join(', ')} telah menggabungkan riset, draf, dan review menjadi 1 laporan final untuk kamu.`,
+        welcomeRoom: 'Pilih akun yang ikut bekerja di atas, tentukan mode (Commander / Parallel / A2A Relay), lalu kirim 1 tugas untuk melihat alur kerjanya.'
+      },
+      en: {
+        subtitle: 'Unlimited accounts, strict cookie isolation, per-profile proxy & collaborative Muse agent room.',
+        isolationReady: 'ProfileStore Isolation Active',
+        screen1Tag: 'Screen 1 • Unlimited',
+        workspacesTitle: 'Workspaces',
+        searchPh: 'Search account, URL, or proxy...',
+        addQuickTitle: 'Add New Profile (Custom URL)',
+        addNamePh: 'Account name...',
+        addBtn: '+ Add',
+        screen2Tag: 'Screen 2 • Multi-Agent Hub',
+        connectedFmt: (n) => `${n} Connected`,
+        countFmt: (n) => `${n} Accounts`,
+        taskPh: 'Write a task brief for the Muse team...',
+        dispatchBtn: 'Dispatch',
+        roomHint: 'Commander splits → Agents work → Final result delivered',
+        screen3Tag: 'Screen 3 • Per Profile',
+        configTitle: 'Quota, Proxy & Cookies',
+        urlLabel: 'Flexible Target URL',
+        quotaLabel: 'Account Quota Remaining',
+        proxyTitle: 'Tunnel & Proxy',
+        connectedToLabel: 'Tunnel Connected to',
+        detectIpBtn: 'Detect IP',
+        attachFileBtn: 'Import File (.conf / .json / .txt)',
+        parseConfigBtn: 'Parse & Apply Config',
+        sampleBtn: 'Sample',
+        testProxyBtn: 'Test Tunnel Latency',
+        exportCookieBtn: 'Export / Import Cookies (JSON / Netscape)',
+        cfSyncBtn: 'Sync Vault via Cloudflare Worker',
+        resetSessionBtn: 'Reset This Profile Session',
+        saved: 'Saved',
+        needsLogin: 'Sign-in Required',
+        quotaLeft: 'left',
+        switched: (n) => `Switched to ${n} (isolated cookies)`,
+        added: (n) => `Workspace "${n}" created!`,
+        cookieExported: 'Preview: Only this profile cookie jar will be exported.',
+        cfSyncOk: 'Preview: Encrypted backup synced to Cloudflare Worker.',
+        sessionReset: (n) => `${n} session reset. Other accounts untouched.`,
+        proxyTested: (type, ms) => `${type} proxy responded in ${ms} ms`,
+        taskEmpty: 'Enter a task brief first',
+        briefLabel: 'Your Task Brief',
+        queued: 'Queued',
+        working: 'Working...',
+        done: 'Done ✓',
+        finalTitle: 'Final Result Ready',
+        finalBody: (mode, names) => `${mode.toUpperCase()} workflow complete! ${names.join(', ')} combined research, drafting, and review into one final report.`,
+        welcomeRoom: 'Toggle participating accounts above, pick a mode (Commander / Parallel / A2A Relay), and dispatch a task brief.'
+      }
+    };
+
+    let lang = 'id';
+    let roomMode = 'commander';
+    let isRunning = false;
+    let activeId = 'ws_alpha';
+    let toastTimer = null;
+
+    let workspaces = [
+      {
+        id: 'ws_alpha', name: 'Muse Alpha', role: 'Research', url: 'https://muse.ai',
+        quota: 78, proxyType: 'SOCKS5', proxyHost: '185.220.10.4:1080', proxyUser: 'py_alpha',
+        cookies: 24, status: 'saved', inRoom: true
+      },
+      {
+        id: 'ws_beta', name: 'Muse Beta', role: 'Builder', url: 'https://muse.ai',
+        quota: 42, proxyType: 'HTTP', proxyHost: '103.112.44.8:8080', proxyUser: '',
+        cookies: 18, status: 'saved', inRoom: true
+      },
+      {
+        id: 'ws_gamma', name: 'Muse Gamma', role: 'Reviewer', url: 'https://muse.ai',
+        quota: 91, proxyType: 'Direct', proxyHost: '', proxyUser: '',
+        cookies: 12, status: 'saved', inRoom: true
+      },
+      {
+        id: 'ws_custom', name: 'Custom Web', role: 'Support', url: 'https://threads.net',
+        quota: 65, proxyType: 'Direct', proxyHost: '', proxyUser: '',
+        cookies: 9, status: 'saved', inRoom: false
+      }
+    ];
+
+    function t(key, ...args) {
+      const val = i18n[lang][key];
+      return typeof val === 'function' ? val(...args) : val;
+    }
+
+    function setLang(next) {
+      lang = next;
+      document.getElementById('langID').className = next === 'id'
+        ? 'px-2.5 py-1 text-xs rounded-lg font-semibold cursor-pointer gold-grad text-[#09090C]'
+        : 'px-2.5 py-1 text-xs rounded-lg font-semibold cursor-pointer muted hover:text-[#F5F1E6]';
+      document.getElementById('langEN').className = next === 'en'
+        ? 'px-2.5 py-1 text-xs rounded-lg font-semibold cursor-pointer gold-grad text-[#09090C]'
+        : 'px-2.5 py-1 text-xs rounded-lg font-semibold cursor-pointer muted hover:text-[#F5F1E6]';
+      applyStaticText();
+      renderAll();
+    }
+
+    function applyStaticText() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        el.textContent = t(el.dataset.i18n);
+      });
+      document.getElementById('searchBox').placeholder = t('searchPh');
+      document.getElementById('addName').placeholder = t('addNamePh');
+      document.getElementById('taskInput').placeholder = t('taskPh');
+    }
+
+    function toast(msg) {
+      const bar = document.getElementById('toastBar');
+      bar.textContent = msg;
+      bar.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => bar.classList.add('hidden'), 2600);
+    }
+
+    function getActive() {
+      return workspaces.find(w => w.id === activeId) || workspaces[0];
+    }
+
+    function selectWorkspace(id) {
+      activeId = id;
+      renderAll();
+      toast(t('switched', getActive().name));
+    }
+
+    function addWorkspace() {
+      const nameEl = document.getElementById('addName');
+      const urlEl = document.getElementById('addUrl');
+      const name = nameEl.value.trim();
+      if (!name) return;
+      const id = 'ws_' + Date.now();
+      workspaces.push({
+        id,
+        name,
+        role: 'Agent',
+        url: urlEl.value.trim() || 'https://muse.ai',
+        quota: 100,
+        proxyType: 'Direct',
+        proxyHost: '',
+        proxyUser: '',
+        cookies: 0,
+        status: 'needsLogin',
+        inRoom: true
+      });
+      nameEl.value = '';
+      activeId = id;
+      renderAll();
+      toast(t('added', name));
+    }
+
+    function updateField(k, v) {
+      getActive()[k] = v;
+      renderWorkspaces();
+    }
+
+    function updateQuota(v) {
+      const w = getActive();
+      w.quota = Number(v);
+      document.getElementById('cfgQuotaText').textContent = w.quota + '%';
+      document.getElementById('cfgQuotaBar').style.width = w.quota + '%';
+      document.getElementById('cfgQuotaNote').textContent = t('quotaLeft');
+      renderWorkspaces();
+    }
+
+    function updateProxy() {
+      const w = getActive();
+      w.proxyType = document.getElementById('cfgProxyType').value;
+      w.proxyHost = document.getElementById('cfgProxyHost').value.trim();
+      w.proxyUser = document.getElementById('cfgProxyUser').value.trim();
+      renderTunnelCard();
+      renderWorkspaces();
+    }
+
+    function setProxyTab(tab) {
+      const isCfg = tab === 'config';
+      document.getElementById('proxyConfigPane').classList.toggle('hidden', !isCfg);
+      document.getElementById('proxyManualPane').classList.toggle('hidden', isCfg);
+      document.getElementById('pxTabConfig').className = isCfg
+        ? 'px-2 py-0.5 text-xs rounded-md font-semibold cursor-pointer gold-grad text-[#09090C]'
+        : 'px-2 py-0.5 text-xs rounded-md font-medium cursor-pointer bg-[#15151C] muted';
+      document.getElementById('pxTabManual').className = !isCfg
+        ? 'px-2 py-0.5 text-xs rounded-md font-semibold cursor-pointer gold-grad text-[#09090C]'
+        : 'px-2 py-0.5 text-xs rounded-md font-medium cursor-pointer bg-[#15151C] muted';
+    }
+
+    function fillSampleConfig() {
+      const samples = [
+        '[Interface]\nPrivateKey = <PRIVATE_KEY>\nAddress = 10.7.0.2/32\nDNS = 1.1.1.1\n\n[Peer]\nPublicKey = <SERVER_PUBKEY>\nEndpoint = sg-01.pytunnel.net:51820\nAllowedIPs = 0.0.0.0/0',
+        'socks5://py_user:secret123@185.220.10.4:1080',
+        '103.112.44.8:8080:akun_beta:pass99',
+        '{\n  "type": "http",\n  "host": "sg.proxy.py",\n  "port": 8443,\n  "username": "py_sg"\n}'
+      ];
+      const box = document.getElementById('cfgProxyRaw');
+      const cur = box.value.trim();
+      const idx = samples.findIndex(s => s.trim() === cur);
+      box.value = samples[(idx + 1) % samples.length];
+    }
+
+    function handleConfigFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      document.getElementById('attachedFileName').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('cfgProxyRaw').value = String(e.target.result || '');
+        parseProxyConfig();
+      };
+      reader.readAsText(file);
+    }
+
+    function toggleTunnel() {
+      const w = getActive();
+      if (!w.proxyHost && w.proxyType === 'Direct') {
+        toast(lang === 'id' ? 'Import/isi config proxy atau WireGuard dulu!' : 'Import or enter a proxy/WireGuard config first!');
+        return;
+      }
+      w.tunnelOn = !w.tunnelOn;
+      if (w.tunnelOn) {
+        w.detectedIp = w.proxyType === 'WireGuard' ? '146.70.42.19 • SG' : '185.220.10.4 • DE';
+        toast(lang === 'id' ? `Tunnel ON → ${w.proxyHost}` : `Tunnel ON → ${w.proxyHost}`);
+      } else {
+        w.detectedIp = '103.112.xx.xx • ID';
+        toast(lang === 'id' ? 'Tunnel OFF (kembali ke Direct)' : 'Tunnel OFF (back to Direct)');
+      }
+      renderTunnelCard();
+      renderWorkspaces();
+    }
+
+    function detectIp() {
+      const w = getActive();
+      const ipEl = document.getElementById('detectedIpText');
+      ipEl.textContent = lang === 'id' ? 'Mendeteksi...' : 'Detecting...';
+      setTimeout(() => {
+        w.detectedIp = w.tunnelOn
+          ? (w.proxyType === 'WireGuard' ? '146.70.42.19 • SG (19ms)' : '185.220.10.4 • DE (42ms)')
+          : '103.112.48.91 • ID (Direct)';
+        ipEl.textContent = w.detectedIp;
+        toast((lang === 'id' ? 'IP Terdeteksi: ' : 'Detected IP: ') + w.detectedIp);
+      }, 450);
+    }
+
+    function renderTunnelCard() {
+      const w = getActive();
+      const btn = document.getElementById('tunnelToggleBtn');
+      const card = document.getElementById('tunnelStatusCard');
+      const ep = document.getElementById('tunnelEndpointText');
+      const st = document.getElementById('proxyStatus');
+      const ip = document.getElementById('detectedIpText');
+
+      const isOn = !!w.tunnelOn;
+      btn.textContent = isOn ? 'ON' : 'OFF';
+      btn.className = isOn
+        ? 'px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer transition gold-grad text-[#09090C] shadow-md'
+        : 'px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer transition border border-white/15 bg-[#1C1C24] muted';
+      card.className = isOn
+        ? 'rounded-lg p-2.5 bg-[#19160E] border gold-border-strong space-y-1.5'
+        : 'rounded-lg p-2.5 bg-[#15151C] border border-white/10 space-y-1.5';
+      ep.textContent = isOn
+        ? `${w.proxyHost || 'tunnel.active'}`
+        : (w.proxyHost ? `${w.proxyHost} (Standby)` : (lang === 'id' ? 'Direct (Belum terhubung)' : 'Direct (Not connected)'));
+      st.textContent = isOn ? `${w.proxyType} ●` : w.proxyType;
+      st.className = isOn
+        ? 'text-xs px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0 font-medium'
+        : 'text-xs px-2 py-0.5 rounded-md bg-white/5 muted shrink-0 font-medium';
+      ip.textContent = w.detectedIp || (isOn ? '146.70.42.19 • SG' : '103.112.xx.xx • ID');
+    }
+
+    function parseProxyConfig() {
+      const raw = document.getElementById('cfgProxyRaw').value.trim();
+      const fb = document.getElementById('parseFeedback');
+      fb.classList.remove('hidden');
+      if (!raw) {
+        fb.className = 'text-xs text-amber-400';
+        fb.textContent = lang === 'id' ? 'Import file atau tempel config dulu.' : 'Import a file or paste config first.';
+        return;
+      }
+      const w = getActive();
+      let parsed = null;
+      if (raw.startsWith('{')) {
+        try {
+          const j = JSON.parse(raw);
+          const type = String(j.type || j.protocol || 'HTTP').toUpperCase();
+          parsed = { type, host: `${j.host}:${j.port || 8080}`, user: j.username || j.user || '' };
+        } catch (e) {}
+      } else if (/^\[Interface\]/im.test(raw)) {
+        const ep = raw.match(/Endpoint\s*=\s*([^\s]+)/i);
+        parsed = { type: 'WireGuard', host: ep ? ep[1] : 'wg-endpoint:51820', user: '' };
+      } else if (/^(http|https|socks5):\/\//i.test(raw)) {
+        const m = raw.match(/^(http|https|socks5):\/\/(?:([^:@]+):?([^@]*)@)?([^\/\s]+)/i);
+        if (m) parsed = { type: m[1].toUpperCase(), host: m[4], user: m[2] || '' };
+      } else {
+        const parts = raw.split(':');
+        if (parts.length >= 2) {
+          parsed = { type: 'HTTP', host: `${parts[0]}:${parts[1]}`, user: parts[2] || '' };
+        }
+      }
+      if (!parsed) {
+        fb.className = 'text-xs text-rose-400';
+        fb.textContent = lang === 'id' ? 'Format tidak dikenali.' : 'Unrecognized config format.';
+        return;
+      }
+      w.proxyType = parsed.type;
+      w.proxyHost = parsed.host;
+      w.proxyUser = parsed.user;
+      document.getElementById('cfgProxyType').value = ['HTTP','HTTPS','SOCKS5','WireGuard','Direct'].includes(parsed.type) ? parsed.type : 'HTTP';
+      document.getElementById('cfgProxyHost').value = parsed.host;
+      document.getElementById('cfgProxyUser').value = parsed.user;
+      fb.className = 'text-xs text-emerald-400';
+      fb.textContent = `✓ ${parsed.type} → ${parsed.host}` + (parsed.user ? ` (${parsed.user})` : '');
+      renderTunnelCard();
+      renderWorkspaces();
+      toast(lang === 'id' ? `Config ${parsed.type} siap! Klik ON untuk connect.` : `${parsed.type} config ready! Tap ON to connect.`);
+    }
+
+    function testProxy() {
+      const w = getActive();
+      const ms = w.proxyType === 'Direct' ? 18 : Math.floor(Math.random() * 65 + 28);
+      toast(t('proxyTested', w.proxyType, ms));
+    }
+
+    function resetProfileSession() {
+      const w = getActive();
+      w.cookies = 0;
+      w.status = 'needsLogin';
+      renderAll();
+      toast(t('sessionReset', w.name));
+    }
+
+    function setRoomMode(m) {
+      roomMode = m;
+      const map = { commander: 'modeCommander', parallel: 'modeParallel', relay: 'modeRelay' };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).className = k === m
+          ? 'flex-1 py-1.5 text-xs rounded-lg font-semibold cursor-pointer gold-grad text-[#09090C]'
+          : 'flex-1 py-1.5 text-xs rounded-lg font-medium cursor-pointer obsidian-inner muted hover:text-[#F5F1E6]';
+      });
+    }
+
+    function toggleParticipant(id) {
+      const w = workspaces.find(x => x.id === id);
+      if (w) w.inRoom = !w.inRoom;
+      renderRoomHeader();
+    }
+
+    function renderWorkspaces() {
+      const q = document.getElementById('searchBox').value.toLowerCase();
+      const list = document.getElementById('workspaceList');
+      list.innerHTML = '';
+      workspaces.filter(w =>
+        w.name.toLowerCase().includes(q) ||
+        w.url.toLowerCase().includes(q) ||
+        w.proxyType.toLowerCase().includes(q)
+      ).forEach(w => {
+        const isSel = w.id === activeId;
+        const btn = document.createElement('button');
+        btn.onclick = () => selectWorkspace(w.id);
+        btn.className = `w-full text-left p-3 rounded-xl transition cursor-pointer space-y-2 border ${
+          isSel ? 'bg-[#1A1813] gold-border-strong' : 'obsidian-inner hover:border-[#D4AF37]/40'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-[#F7F3E8] truncate">${w.name}</div>
+              <div class="text-xs muted truncate">${w.url}</div>
+            </div>
+            <span class="text-xs px-2 py-0.5 rounded-md border gold-border gold-text shrink-0 font-medium">${w.proxyType}</span>
+          </div>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="${w.status === 'saved' ? 'text-emerald-400' : 'text-amber-400'}">● ${t(w.status)}</span>
+              <span class="muted tabular-nums">Quota ${w.quota}%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div class="h-full gold-grad" style="width:${w.quota}%"></div>
+            </div>
+          </div>
+        `;
+        list.appendChild(btn);
+      });
+      document.getElementById('countPill').textContent = t('countFmt', workspaces.length);
+    }
+
+    function renderRoomHeader() {
+      const chips = document.getElementById('participantChips');
+      chips.innerHTML = '';
+      const activeList = workspaces.filter(w => w.inRoom);
+      workspaces.forEach(w => {
+        const b = document.createElement('button');
+        b.onclick = () => toggleParticipant(w.id);
+        b.className = `text-xs px-2 py-1 rounded-full border cursor-pointer transition ${
+          w.inRoom ? 'bg-[#D4AF37]/15 gold-border gold-text font-medium' : 'obsidian-inner muted opacity-60'
+        }`;
+        b.textContent = (w.inRoom ? '✓ ' : '+ ') + w.name;
+        chips.appendChild(b);
+      });
+      document.getElementById('connectedBadge').textContent = t('connectedFmt', activeList.length);
+    }
+
+    function renderInitialFeed() {
+      const feed = document.getElementById('roomFeed');
+      feed.innerHTML = `
+        <div class="obsidian-inner rounded-xl p-3 text-xs muted leading-relaxed">
+          ${t('welcomeRoom')}
+        </div>
+      `;
+    }
+
+    function runTaskOrchestration() {
+      if (isRunning) return;
+      const input = document.getElementById('taskInput');
+      const brief = input.value.trim();
+      const team = workspaces.filter(w => w.inRoom);
+      if (!brief) {
+        toast(t('taskEmpty'));
+        return;
+      }
+      if (team.length === 0) return;
+
+      isRunning = true;
+      input.value = '';
+      document.getElementById('roomStateLabel').textContent = t('working');
+      const feed = document.getElementById('roomFeed');
+      feed.innerHTML = `
+        <div class="ml-auto max-w-[92%] rounded-xl p-2.5 text-xs bg-[#1E1B12] border gold-border">
+          <div class="text-xs gold-text font-semibold mb-0.5">${t('briefLabel')} • ${roomMode.toUpperCase()}</div>
+          <div>${brief}</div>
+        </div>
+      `;
+
+      team.forEach((w, idx) => {
+        const card = document.createElement('div');
+        card.id = 'step_' + idx;
+        card.className = 'obsidian-inner rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition';
+        card.innerHTML = `
+          <div>
+            <div class="font-semibold text-[#F7F3E8]">${w.name} <span class="muted font-normal">(${w.role})</span></div>
+            <div class="muted" id="stepSub_${idx}">${t('queued')}</div>
+          </div>
+          <span id="stepStatus_${idx}" class="text-xs px-2 py-0.5 rounded-full bg-white/5 muted">${t('queued')}</span>
+        `;
+        feed.appendChild(card);
+      });
+
+      let step = 0;
+      function next() {
+        if (step >= team.length) {
+          const finalCard = document.createElement('div');
+          finalCard.className = 'rounded-xl p-3 border gold-border-strong bg-[#19160E] space-y-1 text-xs';
+          finalCard.innerHTML = `
+            <div class="font-bold gold-text">✦ ${t('finalTitle')}</div>
+            <div class="text-[#EAE3D2] leading-relaxed">${t('finalBody', roomMode, team.map(x => x.name))}</div>
+          `;
+          feed.appendChild(finalCard);
+          document.getElementById('roomStateLabel').textContent = t('done');
+          toast(t('finalTitle'));
+          isRunning = false;
+          return;
+        }
+        const card = document.getElementById('step_' + step);
+        const sub = document.getElementById('stepSub_' + step);
+        const st = document.getElementById('stepStatus_' + step);
+        card.classList.add('working-glow');
+        sub.textContent = roomMode === 'relay' && step > 0
+          ? `Menerima handoff dari ${team[step - 1].name}...`
+          : t('working');
+        st.textContent = t('working');
+        st.className = 'text-xs px-2 py-0.5 rounded-full bg-[#D4AF37]/20 gold-text font-medium';
+
+        setTimeout(() => {
+          card.classList.remove('working-glow');
+          sub.textContent = `${team[step].proxyType} • Cookie terisolasi`;
+          st.textContent = t('done');
+          st.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium';
+          step++;
+          next();
+        }, 700);
+      }
+      next();
+    }
+
+    function renderConfig() {
+      const w = getActive();
+      document.getElementById('cfgBadge').textContent = w.name;
+      document.getElementById('cfgUrl').value = w.url;
+      document.getElementById('cfgQuotaSlider').value = w.quota;
+      document.getElementById('cfgQuotaText').textContent = w.quota + '%';
+      document.getElementById('cfgQuotaBar').style.width = w.quota + '%';
+      document.getElementById('cfgQuotaNote').textContent = t('quotaLeft');
+      document.getElementById('cfgProxyType').value = w.proxyType;
+      document.getElementById('cfgProxyHost').value = w.proxyHost;
+      document.getElementById('cfgProxyUser').value = w.proxyUser;
+      renderTunnelCard();
+    }
+
+    function renderAll() {
+      renderWorkspaces();
+      renderRoomHeader();
+      renderConfig();
+    }
+
+    applyStaticText();
+    renderAll();
+    renderInitialFeed();
+  </script>
+</body>
+</html>
