@@ -1,0 +1,10 @@
+name = "py-space-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Create KV namespace first:
+#   npx wrangler kv namespace create PY_SPACE_KV
+# Then replace the id below:
+[[kv_namespaces]]
+binding = "PY_SPACE_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

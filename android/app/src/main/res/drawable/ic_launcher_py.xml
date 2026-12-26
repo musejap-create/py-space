@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Obsidian dark rounded square -->
+    <path
+        android:fillColor="#0B0B0F"
+        android:pathData="M24,6 H84 A18,18 0 0 1 102,24 V84 A18,18 0 0 1 84,102 H24 A18,18 0 0 1 6,84 V24 A18,18 0 0 1 24,6 Z" />
+    <!-- Champagne gold border frame -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="3"
+        android:pathData="M26,10 H82 A16,16 0 0 1 98,26 V82 A16,16 0 0 1 82,98 H26 A16,16 0 0 1 10,82 V26 A16,16 0 0 1 26,10 Z" />
+    <!-- Inner subtle geometric diamond -->
+    <path
+        android:strokeColor="#66D4AF37"
+        android:strokeWidth="1.8"
+        android:pathData="M54,18 L90,54 L54,90 L18,54 Z" />
+    <!-- Stylized Gold 'P' -->
+    <path
+        android:fillColor="#F2D06B"
+        android:pathData="M29,34 H45 C52.5,34 57,38.2 57,44.8 C57,51.4 52.5,55.8 45,55.8 H37 V74 H29 Z M37,40.5 V49.2 H44.2 C47.6,49.2 49.4,47.5 49.4,44.8 C49.4,42.1 47.6,40.5 44.2,40.5 Z" />
+    <!-- Stylized Gold 'Y' -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M58,34 H66.2 L72.5,47.5 L78.8,34 H86.5 L76.2,54.8 V74 H68.4 V54.8 Z" />
+</vector>
